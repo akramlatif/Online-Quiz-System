@@ -33,8 +33,8 @@ export default function CreateClassroomPage() {
       // Redirect to the classroom detail page so the teacher can see the share link
       router.push(`/dashboard/teacher/classrooms/${data.id}`);
       router.refresh();
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Request failed");
       setIsLoading(false);
     }
   };

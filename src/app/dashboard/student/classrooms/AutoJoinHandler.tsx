@@ -7,23 +7,24 @@ export default function AutoJoinHandler() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const joinId = searchParams.get("join");
-  const [status, setStatus] = useState<"idle" | "joining" | "success" | "error">("idle");
-  const [message, setMessage] = useState("");
+  const [status, setStatus] = useState<"idle" | "joining" | "success" | "error">("joining");
+  const [message, setMessage] = useState("Joining classroom...");
 
   useEffect(() => {
     if (!joinId) return;
 
-    setStatus("joining");
-    setMessage("Joining classroom...");
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout>;
 
-    fetch(`/api/classrooms/${joinId}/join`, { method: "POST" })
+    fetch(`/api/classrooms/${encodeURIComponent(joinId)}/join`, { method: "POST", signal: controller.signal })
       .then(async (res) => {
         const data = await res.json();
+        if (controller.signal.aborted) return;
         if (res.ok) {
           setStatus("success");
           setMessage("Successfully joined the classroom!");
           // Remove the ?join= param from URL and refresh
-          setTimeout(() => {
+          timer = setTimeout(() => {
             router.replace("/dashboard/student/classrooms");
             router.refresh();
           }, 1500);
@@ -33,9 +34,11 @@ export default function AutoJoinHandler() {
         }
       })
       .catch(() => {
+        if (controller.signal.aborted) return;
         setStatus("error");
         setMessage("Something went wrong. Please try again.");
       });
+    return () => { controller.abort(); clearTimeout(timer); };
   }, [joinId, router]);
 
   if (!joinId) return null;

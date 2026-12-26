@@ -97,7 +97,6 @@ export default async function SubmissionsPage({ params }: { params: Promise<{ qu
                   <GradingForm 
                     attemptId={attempt.id} 
                     attemptAnswers={attempt.attemptAnswers} 
-                    initialTotalScore={attempt.score}
                   />
                 </div>
               </div>

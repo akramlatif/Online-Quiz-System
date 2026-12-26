@@ -1,5 +1,6 @@
 "use client";
 
+import { remainingSeconds } from "@/lib/assessment";
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/Button";
@@ -8,7 +9,6 @@ import { Button } from "@/components/ui/Button";
 interface Answer {
   id: string;
   text: string;
-  isCorrect: boolean;
 }
 
 interface Question {
@@ -16,7 +16,7 @@ interface Question {
   text: string;
   points: number;
   order: number;
-  type: "MCQ" | "SUBJECTIVE";
+  type: string;
   answers: Answer[];
 }
 
@@ -25,11 +25,12 @@ interface Quiz {
   title: string;
   description: string | null;
   timeLimit: number | null; 
-  _count: { questions: number; attempts: number };
+  _count: { attempts: number };
   questions: Question[];
 }
 
 interface ResultPayload {
+  correctSelections: string[];
   score: number;
   totalPoints: number;
   percentage: number;
@@ -54,16 +55,19 @@ export default function QuizTaker({ quiz }: { quiz: Quiz }) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   
-  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const deadline = useRef(0);
+  const switches = useRef(0);
   const [tabSwitches, setTabSwitches] = useState(0);
   const [warningMessage, setWarningMessage] = useState<string | null>(null);
 
   const totalTime = quiz.timeLimit ?? 0;
   const hasTimer = totalTime > 0;
 
+  const submitting = useRef(false);
   const handleSubmit = useCallback(
     async (answers: Record<string, string>, finalSwitches: number) => {
-      if (timerRef.current) clearInterval(timerRef.current);
+      if (submitting.current) return;
+      submitting.current = true;
       setIsSubmitting(true);
       setError(null);
       try {
@@ -77,6 +81,7 @@ export default function QuizTaker({ quiz }: { quiz: Quiz }) {
         setResult(data);
         setPhase("submitted");
       } catch (err: unknown) {
+        submitting.current = false;
         setError(err instanceof Error ? err.message : "Unexpected error");
       } finally {
         setIsSubmitting(false);
@@ -91,14 +96,10 @@ export default function QuizTaker({ quiz }: { quiz: Quiz }) {
 
     const handleVisibilityChange = () => {
       if (document.hidden) {
-        setTabSwitches((prev) => {
-          const newCount = prev + 1;
-          setWarningMessage(`Warning: You have switched tabs ${newCount} time(s). This is recorded.`);
-          if (newCount >= 3) {
-            handleSubmit(selectedAnswers, newCount);
-          }
-          return newCount;
-        });
+        const count = ++switches.current;
+        setTabSwitches(count);
+        setWarningMessage(`Warning: You have switched tabs ${count} time(s). This is recorded.`);
+        if (count >= 3) handleSubmit(selectedAnswers, count);
       }
     };
 
@@ -112,23 +113,21 @@ export default function QuizTaker({ quiz }: { quiz: Quiz }) {
   useEffect(() => {
     if (phase !== "taking" || !hasTimer) return;
 
-    timerRef.current = setInterval(() => {
-      setTimeLeft((prev) => {
-        if (prev <= 1) {
-          clearInterval(timerRef.current!);
-          handleSubmit(selectedAnswers, tabSwitches);
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-
-    return () => {
-      if (timerRef.current) clearInterval(timerRef.current);
-    };
-  }, [phase, hasTimer, handleSubmit, selectedAnswers, tabSwitches]);
+    const timer = setInterval(() => {
+      const remaining = remainingSeconds(deadline.current, Date.now());
+      setTimeLeft(remaining);
+      if (remaining === 0) {
+        clearInterval(timer);
+        handleSubmit(selectedAnswers, switches.current);
+      }
+    }, 200);
+    return () => clearInterval(timer);
+  }, [phase, hasTimer, handleSubmit, selectedAnswers]);
 
   const startQuiz = () => {
+    switches.current = 0;
+    submitting.current = false;
+    deadline.current = Date.now() + totalTime * 1000;
     setTimeLeft(totalTime);
     setSelectedAnswers({});
     setTabSwitches(0);
@@ -137,7 +136,8 @@ export default function QuizTaker({ quiz }: { quiz: Quiz }) {
   };
 
   const selectAnswer = (questionId: string, answerValue: string) => {
-    if (phase !== "taking") return;
+    if (phase !== "taking" || submitting.current || switches.current >= 3 ||
+        (hasTimer && Date.now() >= deadline.current)) return;
     setSelectedAnswers((prev) => ({ ...prev, [questionId]: answerValue }));
   };
 
@@ -150,9 +150,11 @@ export default function QuizTaker({ quiz }: { quiz: Quiz }) {
   function getAnswerClass(q: Question, a: Answer): string {
     if (phase !== "submitted") return "";
     const chosen = selectedAnswers[q.id];
-    if (a.isCorrect && chosen === a.id) return "bg-green-500/20 border-green-500 text-green-300";
-    if (a.isCorrect && chosen !== a.id) return "bg-green-500/10 border-green-500/50 text-green-400";
-    if (!a.isCorrect && chosen === a.id) return "bg-red-500/20 border-red-500 text-red-300";
+    if (chosen === a.id) {
+      return result?.correctSelections.includes(a.id)
+        ? "bg-green-500/20 border-green-500 text-green-300"
+        : "bg-red-500/20 border-red-500 text-red-300";
+    }
     return "border-white/10 opacity-50";
   }
 

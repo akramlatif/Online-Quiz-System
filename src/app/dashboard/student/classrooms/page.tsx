@@ -75,7 +75,7 @@ export default async function StudentClassroomsPage() {
           {myClassrooms.length === 0 ? (
             <div className="glass p-8 text-center rounded-2xl border border-white/10">
               <span className="text-4xl mb-4 block">🎓</span>
-              <p className="text-gray-400">You haven't joined any classrooms yet.</p>
+              <p className="text-gray-400">You haven&apos;t joined any classrooms yet.</p>
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">

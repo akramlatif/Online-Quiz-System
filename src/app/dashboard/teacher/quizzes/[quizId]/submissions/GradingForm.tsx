@@ -12,10 +12,11 @@ interface AttemptAnswer {
   question: { text: string; points: number; type: string };
 }
 
-export default function GradingForm({ attemptId, attemptAnswers, initialTotalScore }: { attemptId: string; attemptAnswers: AttemptAnswer[], initialTotalScore: number }) {
+export default function GradingForm({ attemptId, attemptAnswers }: { attemptId: string; attemptAnswers: AttemptAnswer[] }) {
   const router = useRouter();
   const [grades, setGrades] = useState<Record<string, number>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
 
   const subjectiveAnswers = attemptAnswers.filter(a => a.question.type === "SUBJECTIVE");
@@ -26,6 +27,7 @@ export default function GradingForm({ attemptId, attemptAnswers, initialTotalSco
   };
 
   const handleSubmit = async () => {
+    setError(null);
     setIsSubmitting(true);
     setSaved(false);
     try {
@@ -37,8 +39,8 @@ export default function GradingForm({ attemptId, attemptAnswers, initialTotalSco
       if (!res.ok) throw new Error("Failed to save grades");
       setSaved(true);
       router.refresh();
-    } catch (err) {
-      console.error(err);
+    } catch {
+      setError("Could not save grades. Check the point limits and try again.");
     } finally {
       setIsSubmitting(false);
     }
@@ -76,9 +78,10 @@ export default function GradingForm({ attemptId, attemptAnswers, initialTotalSco
       ))}
       
       <div className="flex items-center gap-4">
-        <Button variant="primary" onClick={handleSubmit} disabled={isSubmitting}>
+        <Button variant="primary" onClick={handleSubmit} disabled={isSubmitting || !Object.keys(grades).length}>
           {isSubmitting ? "Saving..." : "Save Grades"}
         </Button>
+        {error && <span role="alert">{error}</span>}
         {saved && <span className="text-green-400 text-sm font-semibold">✓ Grades saved successfully</span>}
       </div>
     </div>

@@ -51,7 +51,7 @@ export default function Home() {
           </div>
           <div className="visual-body">
             <div className="mock-question">
-              <h3>What does "DOM" stand for in web development?</h3>
+              <h3>What does &quot;DOM&quot; stand for in web development?</h3>
               <div className="mock-options">
                 <div className="mock-option">Document Oriented Model</div>
                 <div className="mock-option correct">Document Object Model</div>

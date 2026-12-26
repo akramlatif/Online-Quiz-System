@@ -15,18 +15,13 @@ export const metadata = {
 export default async function DashboardPage() {
   const session = await getServerSession(authOptions);
 
-  if (!session?.user?.id) {
+  if (!session?.user?.id || session.user.role !== "TEACHER") {
     redirect("/login");
   }
 
-  // Fetch quizzes: all published + user's own drafts
+  // Teachers manage their own quizzes.
   const quizzes = await db.quiz.findMany({
-    where: {
-      OR: [
-        { isPublished: true },
-        { creatorId: session.user.id },
-      ],
-    },
+    where: { creatorId: session.user.id },
     include: {
       creator: { select: { name: true } },
       _count: { select: { questions: true, attempts: true } },

@@ -2,6 +2,7 @@ import { getServerSession } from "next-auth/next";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { authOptions } from "@/lib/auth";
+import { availableQuiz } from "@/lib/assessment";
 import db from "@/lib/prisma";
 import { Button } from "@/components/ui/Button";
 
@@ -19,7 +20,7 @@ export default async function StudentDashboardPage() {
 
   // Fetch quizzes that are published
   const quizzes = await db.quiz.findMany({
-    where: { isPublished: true },
+    where: availableQuiz(session.user.id),
     include: {
       creator: { select: { name: true } },
       _count: { select: { questions: true } },

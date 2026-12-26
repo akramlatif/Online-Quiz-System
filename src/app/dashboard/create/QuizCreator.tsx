@@ -160,12 +160,12 @@ export default function QuizCreator() {
       if (!res.ok) throw new Error(data.error || "Generation failed");
 
       // Append generated questions
-      const generatedQuestions = data.questions.map((q: any) => ({
+      const generatedQuestions = data.questions.map((q: QuestionDraft) => ({
         id: uid(),
         text: q.text,
         points: q.points || 1,
         type: q.type || "MCQ",
-        answers: q.answers ? q.answers.map((a: any) => ({
+        answers: q.answers ? q.answers.map((a: AnswerDraft) => ({
           id: uid(),
           text: a.text,
           isCorrect: a.isCorrect
@@ -180,8 +180,8 @@ export default function QuizCreator() {
       }
 
       setIsAiModalOpen(false);
-    } catch (err: any) {
-      setError(err.message || "Something went wrong generating the quiz.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Something went wrong generating the quiz.");
     } finally {
       setIsGenerating(false);
     }

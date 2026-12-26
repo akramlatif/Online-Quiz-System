@@ -1,3 +1,4 @@
+import { visibleQuiz } from "@/lib/assessment";
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
@@ -7,13 +8,14 @@ import db from "@/lib/prisma";
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ quizId: string }> }) {
   try {
     const { quizId } = await params;
-    const quiz = await db.quiz.findUnique({
-      where: { id: quizId },
+    const session = await getServerSession(authOptions);
+    const quiz = await db.quiz.findFirst({
+      where: { id: quizId, ...visibleQuiz(session?.user?.id) },
       include: {
-        creator: { select: { name: true, email: true } },
+        creator: { select: { name: true } },
         questions: {
           orderBy: { order: "asc" },
-          include: { answers: true },
+          include: { answers: { select: { id: true, text: true } } },
         },
         _count: { select: { attempts: true } },
       },
@@ -83,6 +85,8 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ quiz
     }
 
     const updatedQuiz = await db.$transaction(async (tx) => {
+      // Replacing questions would cascade-delete historical responses.
+      if (await tx.attempt.count({ where: { quizId } })) return null;
       // Update core quiz settings
       const qz = await tx.quiz.update({
         where: { id: quizId },
@@ -107,11 +111,12 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ quiz
               quizId: qz.id,
               text: q.text,
               points: q.points ?? 1,
+              type: q.type === "SUBJECTIVE" ? "SUBJECTIVE" : "MCQ",
               order: i,
             },
           });
 
-          if (q.answers && Array.isArray(q.answers)) {
+          if (q.type !== "SUBJECTIVE" && q.answers && Array.isArray(q.answers)) {
             await tx.answer.createMany({
               data: q.answers.map((a: { text: string; isCorrect: boolean }) => ({
                 questionId: newQuestion.id,
@@ -126,6 +131,10 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ quiz
       return qz;
     });
 
+    if (!updatedQuiz) return NextResponse.json(
+      { error: "This quiz has submissions. Create a new quiz to preserve grading history." },
+      { status: 409 }
+    );
     return NextResponse.json({ message: "Quiz updated successfully", quiz: updatedQuiz });
   } catch (error) {
     console.error("[PUT /api/quizzes/[quizId]]", error);

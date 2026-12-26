@@ -34,7 +34,7 @@ export function DeleteQuizButton({ quizId }: { quizId: string }) {
   };
 
   return (
-    <Button variant="danger" size="sm" onClick={handleDelete} disabled={isDeleting} style={{ backgroundColor: "var(--error)", color: "white", borderColor: "var(--error)" }}>
+    <Button variant="outline" size="sm" onClick={handleDelete} disabled={isDeleting} style={{ backgroundColor: "var(--error)", color: "white", borderColor: "var(--error)" }}>
       {isDeleting ? "..." : "Delete"}
     </Button>
   );

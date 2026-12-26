@@ -101,7 +101,7 @@ export default function LoginPage() {
         </div>
 
         <div className={styles.footer}>
-          Don't have an account? <Link href="/signup" className={styles.link}>Sign up</Link>
+          Don&apos;t have an account? <Link href="/signup" className={styles.link}>Sign up</Link>
         </div>
       </Card>
     </div>

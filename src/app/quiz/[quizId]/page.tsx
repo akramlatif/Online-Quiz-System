@@ -1,4 +1,7 @@
-import { notFound } from "next/navigation";
+import { getServerSession } from "next-auth/next";
+import { authOptions } from "@/lib/auth";
+import { visibleQuiz } from "@/lib/assessment";
+import { notFound, redirect } from "next/navigation";
 import db from "@/lib/prisma";
 import QuizTaker from "./QuizTaker";
 
@@ -6,8 +9,9 @@ type Props = { params: Promise<{ quizId: string }> };
 
 export async function generateMetadata({ params }: Props) {
   const { quizId } = await params;
-  const quiz = await db.quiz.findUnique({
-    where: { id: quizId },
+  const session = await getServerSession(authOptions);
+  const quiz = await db.quiz.findFirst({
+    where: { id: quizId, ...visibleQuiz(session?.user?.id) },
     select: { title: true, description: true },
   });
   return {
@@ -18,35 +22,22 @@ export async function generateMetadata({ params }: Props) {
 
 export default async function QuizPage({ params }: Props) {
   const { quizId } = await params;
-  const quiz = await db.quiz.findUnique({
-    where: { id: quizId },
+  const session = await getServerSession(authOptions);
+  const quiz = await db.quiz.findFirst({
+    where: { id: quizId, ...visibleQuiz(session?.user?.id) },
     include: {
       questions: {
         orderBy: { order: "asc" },
-        include: { answers: true },
+        include: { answers: { select: { id: true, text: true } } },
       },
       _count: { select: { attempts: true } },
     },
   });
 
-  if (!quiz || (!quiz.isPublished && quiz.questions.length === 0)) {
+  if (!session?.user?.id) redirect("/login");
+  if (!quiz || quiz.questions.length === 0) {
     notFound();
   }
 
-  // Strip isCorrect from answers before sending to client
-  // so the client cannot cheat by reading the response
-  const safeQuiz = {
-    ...quiz,
-    questions: quiz.questions.map((q) => ({
-      ...q,
-      answers: q.answers.map((a) => ({
-        id: a.id,
-        text: a.text,
-        // isCorrect intentionally omitted — revealed only after submission
-        isCorrect: false as boolean,
-      })),
-    })),
-  };
-
-  return <QuizTaker quiz={safeQuiz} />;
+  return <QuizTaker quiz={quiz} />;
 }

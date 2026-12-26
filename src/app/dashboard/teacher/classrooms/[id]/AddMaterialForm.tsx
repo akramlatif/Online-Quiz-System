@@ -47,8 +47,8 @@ export default function AddMaterialForm({ classroomId }: { classroomId: string }
       if (fileInputRef.current) fileInputRef.current.value = "";
       setIsOpen(false);
       router.refresh();
-    } catch (err: any) {
-      setError(err.message || "Something went wrong");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Something went wrong");
     } finally {
       setIsLoading(false);
     }

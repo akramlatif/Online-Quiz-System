@@ -1,3 +1,4 @@
+import { visibleQuiz } from "@/lib/assessment";
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
@@ -9,16 +10,9 @@ export async function GET() {
     const session = await getServerSession(authOptions);
 
     const quizzes = await db.quiz.findMany({
-      where: session?.user?.id
-        ? {
-            OR: [
-              { isPublished: true },
-              { creatorId: session.user.id },
-            ],
-          }
-        : { isPublished: true },
+      where: visibleQuiz(session?.user?.id),
       include: {
-        creator: { select: { name: true, email: true } },
+        creator: { select: { name: true } },
         _count: { select: { questions: true, attempts: true } },
       },
       orderBy: { createdAt: "desc" },
@@ -42,8 +36,15 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
+    if (session.user.role !== "TEACHER") {
+      return NextResponse.json({ error: "Teacher account required" }, { status: 403 });
+    }
     const body = await req.json();
     const { title, description, timeLimit, startTime, endTime, difficulty, isPublished, classroomId, questions } = body;
+
+    if (classroomId && !await db.classroom.findFirst({
+      where: { id: classroomId, teacherId: session.user.id },
+    })) return NextResponse.json({ error: "Classroom unavailable" }, { status: 403 });
 
     if (!title || typeof title !== "string" || title.trim() === "") {
       return NextResponse.json({ error: "Quiz title is required" }, { status: 400 });

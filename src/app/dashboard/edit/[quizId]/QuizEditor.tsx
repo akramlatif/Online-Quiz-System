@@ -15,6 +15,7 @@ interface AnswerDraft {
 }
 
 interface QuestionDraft {
+  type: string;
   id: string; // local uuid
   text: string;
   points: number;
@@ -28,11 +29,12 @@ const defaultAnswer = (): AnswerDraft => ({ id: uid(), text: "", isCorrect: fals
 const defaultQuestion = (): QuestionDraft => ({
   id: uid(),
   text: "",
+  type: "MCQ",
   points: 1,
   answers: [defaultAnswer(), defaultAnswer(), defaultAnswer(), defaultAnswer()],
 });
 
-export default function QuizEditor({ quiz }: { quiz: any }) {
+export default function QuizEditor({ quiz }: { quiz: { id: string; title: string; description: string | null; timeLimit: number | null; isPublished: boolean; questions: QuestionDraft[] } }) {
   const router = useRouter();
 
   // ── Quiz meta state ──────────────────────────────────────────────────────
@@ -44,11 +46,11 @@ export default function QuizEditor({ quiz }: { quiz: any }) {
   // ── Questions state ──────────────────────────────────────────────────────
   // Map existing DB questions to local drafts
   const initialQuestions = quiz.questions && quiz.questions.length > 0 
-    ? quiz.questions.map((q: any) => ({
+    ? quiz.questions.map((q: QuestionDraft) => ({
         id: uid(),
-        text: q.text,
+        text: q.text, type: q.type,
         points: q.points,
-        answers: q.answers.map((a: any) => ({
+        answers: q.answers.map((a: AnswerDraft) => ({
           id: uid(),
           text: a.text,
           isCorrect: a.isCorrect
@@ -140,6 +142,7 @@ export default function QuizEditor({ quiz }: { quiz: any }) {
     for (let i = 0; i < questions.length; i++) {
       const q = questions[i];
       if (!q.text.trim()) return `Question ${i + 1} has no text.`;
+      if (q.type === "SUBJECTIVE") continue;
       if (q.answers.length < 2) return `Question ${i + 1} needs at least 2 answers.`;
       const hasCorrect = q.answers.some((a) => a.isCorrect);
       if (!hasCorrect) return `Question ${i + 1} must have at least one correct answer.`;
@@ -167,7 +170,7 @@ export default function QuizEditor({ quiz }: { quiz: any }) {
         timeLimit: timeLimit ? Number(timeLimit) * 60 : null, // convert minutes → seconds
         isPublished: publish,
         questions: questions.map((q) => ({
-          text: q.text,
+          text: q.text, type: q.type,
           points: q.points,
           answers: q.answers.map((a) => ({ text: a.text, isCorrect: a.isCorrect })),
         })),
@@ -310,6 +313,7 @@ export default function QuizEditor({ quiz }: { quiz: any }) {
               />
             </div>
 
+            {q.type === "SUBJECTIVE" ? <p>Written response, graded by the teacher</p> : <>
             <div className={styles.answersTitle}>
               Answers — click ✓ to mark correct
             </div>
@@ -355,6 +359,7 @@ export default function QuizEditor({ quiz }: { quiz: any }) {
             >
               + Add Answer
             </button>
+            </>}
           </div>
         ))}
 

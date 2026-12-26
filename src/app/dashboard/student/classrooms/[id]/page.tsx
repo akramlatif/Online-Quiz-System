@@ -121,10 +121,10 @@ export default async function StudentClassroomDetailsPage({ params }: { params: 
                 // Calculate leaderboard: sum of all attempt scores per user
                 const userScores: Record<string, { name: string, score: number }> = {};
                 classroom.quizzes.forEach(quiz => {
-                  if ((quiz as any).attempts) {
-                    (quiz as any).attempts.forEach((attempt: any) => {
+                  if (quiz.attempts) {
+                    quiz.attempts.forEach((attempt) => {
                       const uid = attempt.userId;
-                      if (!userScores[uid]) userScores[uid] = { name: attempt.user?.name || attempt.user?.email || "Unknown", score: 0 };
+                      if (!userScores[uid]) userScores[uid] = { name: attempt.user?.name || "Student", score: 0 };
                       userScores[uid].score += attempt.score;
                     });
                   }

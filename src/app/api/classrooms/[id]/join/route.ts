@@ -27,19 +27,15 @@ export async function POST(
     }
 
     // Join classroom
-    const membership = await db.classroomMember.create({
-      data: {
-        classroomId,
-        userId: session.user.id,
-      },
+    const key = { classroomId, userId: session.user.id };
+    const membership = await db.classroomMember.upsert({
+      where: { classroomId_userId: key },
+      create: key,
+      update: {},
     });
-
-    return NextResponse.json(membership, { status: 201 });
-  } catch (error: any) {
+    return NextResponse.json(membership);
+  } catch (error) {
     console.error("Error joining classroom:", error);
-    if (error.code === "P2002") {
-      return NextResponse.json({ error: "Already joined this classroom" }, { status: 400 });
-    }
     return NextResponse.json(
       { error: "Internal Server Error" },
       { status: 500 }

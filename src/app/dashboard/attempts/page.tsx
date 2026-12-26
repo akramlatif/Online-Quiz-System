@@ -4,7 +4,7 @@ import Link from "next/link";
 import { authOptions } from "@/lib/auth";
 import db from "@/lib/prisma";
 import { Button } from "@/components/ui/Button";
-import styles from "../page.module.css";
+import styles from "../teacher/page.module.css";
 
 export const metadata = {
   title: "My Attempts | Aetheria Quiz",

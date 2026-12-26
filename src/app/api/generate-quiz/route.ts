@@ -102,8 +102,8 @@ Respond ONLY with a raw JSON array. Do not include markdown formatting like \`\`
     const generatedQuestions = JSON.parse(jsonStr.trim());
 
     return NextResponse.json({ questions: generatedQuestions }, { status: 200 });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Error generating quiz:", error);
-    return NextResponse.json({ error: error.message || "Failed to generate quiz" }, { status: 500 });
+    return NextResponse.json({ error: "Failed to generate quiz" }, { status: 500 });
   }
 }
